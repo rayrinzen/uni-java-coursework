@@ -1,9 +1,15 @@
 package com.example.demo.service;
 
+import com.example.demo.dto.JwtAuthenticationResponse;
+import com.example.demo.dto.LoginRequest;
 import com.example.demo.dto.RegistrationRequest;
+import com.example.demo.model.Doctor; 
+import com.example.demo.model.Patient; 
+import com.example.demo.model.Role;
 import com.example.demo.model.User;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.security.JwtTokenProvider;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -11,52 +17,55 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.util.Optional;
-
 @Service
+@RequiredArgsConstructor
 public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider tokenProvider;
+    private final AuthenticationManager authenticationManager;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, 
-                       AuthenticationManager authenticationManager, JwtTokenProvider tokenProvider) {
-        this.userRepository = userRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.authenticationManager = authenticationManager;
-        this.tokenProvider = tokenProvider;
-    }
-
-
-    public User registerUser(RegistrationRequest registrationRequest) {
+    public void register(RegistrationRequest request) {
+        User user = new User();
+        user.setUsername(request.getUsername());
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
         
-        if (userRepository.findByUsername(registrationRequest.getUsername()).isPresent()) {
-            throw new RuntimeException("Username is already taken!"); 
+       
+        Role role;
+        try {
+            role = Role.valueOf(request.getRole().toUpperCase());
+        } catch (Exception e) {
+            role = Role.PATIENT;
+        }
+        user.setRole(role);
+
+      
+       
+        if (role == Role.DOCTOR) {
+            Doctor doctor = new Doctor();
+            doctor.setUser(user); 
+          
+            user.setDoctor(doctor); 
+        } else if (role == Role.PATIENT) {
+            Patient patient = new Patient();
+            patient.setUser(user);
+            user.setPatient(patient); 
         }
 
-      
-        User user = new User();
-        user.setUsername(registrationRequest.getUsername());
-        
-        user.setPassword(passwordEncoder.encode(registrationRequest.getPassword()));
-        user.setRole(registrationRequest.getRole());
-
-        return userRepository.save(user);
+       
+        userRepository.save(user);
     }
 
-
-    public String authenticateUser(String username, String password) {
-       
+    public JwtAuthenticationResponse login(LoginRequest request) {
         Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(username, password)
+            new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword())
         );
-        
-      
+
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
-
-        return tokenProvider.generateToken(authentication);
+        String jwt = tokenProvider.generateToken(authentication);
+        
+        return new JwtAuthenticationResponse(jwt);
     }
 }

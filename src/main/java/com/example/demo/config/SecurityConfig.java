@@ -6,6 +6,7 @@ import com.example.demo.service.CustomUserDetailsService;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod; 
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -41,23 +42,22 @@ public class SecurityConfig {
         return authenticationConfiguration.getAuthenticationManager();
     }
     
-   
+    
     @Bean
     public JwtAuthenticationFilter jwtAuthenticationFilter() {
         return new JwtAuthenticationFilter(tokenProvider, userDetailsService);
     }
     
-   
+    
     @Bean
     public SecurityFilterChain securityFilterChain(
         HttpSecurity http) throws Exception { 
 
-       
+        
         http
-         
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(AbstractHttpConfigurer::disable)
-       
+        
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS));
                 
@@ -65,9 +65,20 @@ public class SecurityConfig {
                 http.addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class);
 
                 http.authorizeHttpRequests(authorize -> authorize
-              
+             
+                        
                         .requestMatchers("/api/auth/**").permitAll() 
+                        
                       
+                        .requestMatchers(HttpMethod.GET, "/api/doctors/**").permitAll() 
+
+                    
+                        .requestMatchers(HttpMethod.PUT, "/api/doctors/**").hasAuthority("ROLE_DOCTOR") 
+
+                       
+                        .requestMatchers(HttpMethod.PUT, "/api/patients/**").hasAuthority("ROLE_PATIENT") 
+                        
+                       
                         .anyRequest().authenticated());
 
         return http.build();
